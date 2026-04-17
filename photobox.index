@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PhotoBooth ✦</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Montserrat:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cream: #faf8f5;
+    --white: #ffffff;
+    --blush: #f2e8e0;
+    --rose: #c9a09a;
+    --gold: #c8a96e;
+    --dark: #2c2420;
+    --gray: #8a7f7a;
+    --frame-color: #ffffff;
+    --shadow: 0 20px 60px rgba(44,36,32,0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--cream);
+    font-family: 'Montserrat', sans-serif;
+    color: var(--dark);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Decorative background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: 
+      radial-gradient(ellipse 60% 40% at 20% 10%, rgba(201,160,154,0.12) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 60% at 80% 90%, rgba(200,169,110,0.08) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 40px 20px;
+  }
+
+  /* Header */
+  header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+
+  .logo {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 300;
+    letter-spacing: 0.12em;
+    color: var(--dark);
+  }
+
+  .logo span {
+    color: var(--rose);
+    font-style: italic;
+  }
+
+  .tagline {
+    font-size: 0.7rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--gray);
+    margin-top: 6px;
+  }
+
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    justify-content: center;
+    margin-top: 16px;
+  }
+
+  .divider-line {
+    width: 60px;
+    height: 1px;
+    background: linear-gradient(to right, transparent, var(--gold));
+  }
+
+  .divider-line.right {
+    background: linear-gradient(to left, transparent, var(--gold));
+  }
+
+  .divider-diamond {
+    width: 6px;
+    height: 6px;
+    background: var(--gold);
+    transform: rotate(45deg);
+  }
+
+  /* Main layout */
+  .main-layout {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 32px;
+    align-items: start;
+  }
+
+  @media (max-width: 800px) {
+    .main-layout { grid-template-columns: 1fr; }
+  }
+
+  /* Camera section */
+  .camera-section {
+    position: relative;
+  }
+
+  /* The photo frame preview */
+  .frame-wrapper {
+    background: white;
+    border-radius: 4px;
+    padding: 24px;
+    box-shadow: var(--shadow);
+    position: relative;
+  }
+
+  .frame-label {
+    font-size: 0.6rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--gray);
+    text-align: center;
+    margin-bottom: 16px;
+  }
+
+  .frame-inner {
+    position: relative;
+    aspect-ratio: 4/3;
+    overflow: hidden;
+    background: #111;
+    border-radius: 2px;
+  }
+
+  #videoFeed {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transform: scaleX(-1); /* mirror */
+  }
+
+  /* Frame overlay (decorative corners) */
+  .frame-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .corner {
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    border-color: white;
+    border-style: solid;
+    opacity: 0.8;
+  }
+
+  .corner.tl { top: 8px; left: 8px; border-width: 2px 0 0 2px; }
+  .corner.tr { top: 8px; right: 8px; border-width: 2px 2px 0 0; }
+  .corner.bl { bottom: 8px; left: 8px; border-width: 0 0 2px 2px; }
+  .corner.br { bottom: 8px; right: 8px; border-width: 0 2px 2px 0; }
+
+  /* Countdown overlay */
+  .countdown-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.4);
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+
+  .countdown-overlay.active { opacity: 1; }
+
+  .countdown-number {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 120px;
+    color: white;
+    font-weight: 300;
+    text-shadow: 0 0 40px rgba(201,160,154,0.8);
+    animation: pulse 1s ease-in-out;
+  }
+
+  @keyframes pulse {
+    0% { transform: scale(1.4); opacity: 0; }
+    50% { transform: scale(1); opacity: 1; }
+    100% { transform: scale(0.9); opacity: 0.8; }
+  }
+
+  /* Flash effect */
+  .flash {
+    position: absolute;
+    inset: 0;
+    background: white;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.05s;
+  }
+
+  .flash.active { opacity: 1; }
+
+  /* Frame caption */
+  .frame-caption {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--blush);
+  }
+
+  .frame-caption-text {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1rem;
+    font-style: italic;
+    color: var(--gray);
+  }
+
+  .frame-caption-date {
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    color: var(--gray);
+  }
+
+  /* Camera start screen */
+  .camera-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #1a1510;
+    color: white;
+    gap: 16px;
+    cursor: pointer;
+    transition: background 0.3s;
+  }
+
+  .camera-placeholder:hover { background: #2c1f18; }
+
+  .camera-icon {
+    width: 64px;
+    height: 64px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.3s;
+  }
+
+  .camera-placeholder:hover .camera-icon { border-color: var(--rose); }
+
+  .camera-icon svg { width: 28px; height: 28px; fill: white; }
+
+  .camera-placeholder p {
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    opacity: 0.7;
+  }
+
+  /* Controls */
+  .capture-btn {
+    margin-top: 24px;
+    width: 100%;
+    padding: 18px;
+    background: var(--dark);
+    color: white;
+    border: none;
+    border-radius: 2px;
+    font-family: 'Montserrat', sans-serif;
+    font-size: 0.7rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: background 0.3s;
+  }
+
+  .capture-btn::before {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 100%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent);
+    transition: left 0.4s;
+  }
+
+  .capture-btn:hover::before { left: 100%; }
+  .capture-btn:hover { background: #3d302a; }
+  .capture-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* Sidebar */
+  .sidebar {}
+
+  /* Frame selector */
+  .panel {
+    background: white;
+    border-radius: 4px;
+    padding: 24px;
+    box-shadow: 0 8px 30px rgba(44,36,32,0.08);
+    margin-bottom: 20px;
+  }
+
+  .panel-title {
+    font-size: 0.6rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--gray);
+    margin-bottom: 16px;
+  }
+
+  /* Frame style options */
+  .frame-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .frame-option {
+    aspect-ratio: 1;
+    border: 2px solid transparent;
+    border-radius: 4px;
+    cursor: pointer;
+    overflow: hidden;
+    position: relative;
+    transition: border-color 0.2s;
+  }
+
+  .frame-option.active { border-color: var(--rose); }
+
+  .frame-option-preview {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.55rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--gray);
+    position: relative;
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 0.8rem;
+  }
+
+  .frame-opt-classic { background: white; border: 3px solid white; box-shadow: inset 0 0 0 1px #eee; }
+  .frame-opt-rose { background: linear-gradient(135deg, #fff5f3, #fce8e5); }
+  .frame-opt-gold { background: linear-gradient(135deg, #fffaf0, #fdf0d5); }
+  .frame-opt-dark { background: #1a1510; color: #c8a96e !important; }
+
+  /* Timer options */
+  .timer-options {
+    display: flex;
+    gap: 8px;
+  }
+
+  .timer-btn {
+    flex: 1;
+    padding: 10px;
+    border: 1.5px solid var(--blush);
+    background: transparent;
+    border-radius: 2px;
+    font-family: 'Montserrat', sans-serif;
+    font-size: 0.7rem;
+    color: var(--gray);
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.1em;
+  }
+
+  .timer-btn.active {
+    border-color: var(--rose);
+    color: var(--rose);
+    background: rgba(201,160,154,0.05);
+  }
+
+  /* Caption input */
+  .caption-input {
+    width: 100%;
+    padding: 12px;
+    border: 1.5px solid var(--blush);
+    border-radius: 2px;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1rem;
+    font-style: italic;
+    color: var(--dark);
+    background: transparent;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .caption-input:focus { border-color: var(--rose); }
+  .caption-input::placeholder { color: var(--gray); }
+
+  /* Gallery */
+  .gallery-section {
+    margin-top: 20px;
+  }
+
+  .gallery-title {
+    font-size: 0.6rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--gray);
+    margin-bottom: 12px;
+  }
+
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .gallery-item {
+    aspect-ratio: 4/3;
+    position: relative;
+    cursor: pointer;
+    border-radius: 2px;
+    overflow: hidden;
+    group: true;
+  }
+
+  .gallery-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.3s;
+  }
+
+  .gallery-item:hover img { transform: scale(1.05); }
+
+  .gallery-item-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(44,36,32,0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.2s;
+    gap: 8px;
+  }
+
+  .gallery-item:hover .gallery-item-overlay { opacity: 1; }
+
+  .gallery-btn {
+    padding: 6px 10px;
+    border: 1px solid rgba(255,255,255,0.6);
+    background: transparent;
+    color: white;
+    font-size: 0.55rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: 1px;
+    transition: background 0.2s;
+    font-family: 'Montserrat', sans-serif;
+  }
+
+  .gallery-btn:hover { background: rgba(255,255,255,0.15); }
+
+  .empty-gallery {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 32px;
+    color: var(--gray);
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    border: 1px dashed var(--blush);
+    border-radius: 2px;
+  }
+
+  /* Export modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(44,36,32,0.7);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+    backdrop-filter: blur(4px);
+  }
+
+  .modal-backdrop.active {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .modal {
+    background: white;
+    border-radius: 4px;
+    padding: 32px;
+    max-width: 500px;
+    width: 100%;
+    transform: translateY(20px);
+    transition: transform 0.3s;
+    position: relative;
+  }
+
+  .modal-backdrop.active .modal { transform: translateY(0); }
+
+  .modal-preview {
+    width: 100%;
+    border-radius: 2px;
+    display: block;
+    margin-bottom: 20px;
+  }
+
+  .modal-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.5rem;
+    font-weight: 300;
+    margin-bottom: 4px;
+  }
+
+  .modal-sub {
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--gray);
+    margin-bottom: 20px;
+  }
+
+  .modal-actions {
+    display: flex;
+    gap: 10px;
+  }
+
+  .btn-download {
+    flex: 1;
+    padding: 14px;
+    background: var(--dark);
+    color: white;
+    border: none;
+    border-radius: 2px;
+    font-family: 'Montserrat', sans-serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .btn-download:hover { background: #3d302a; }
+
+  .btn-close {
+    padding: 14px 20px;
+    background: transparent;
+    color: var(--gray);
+    border: 1.5px solid var(--blush);
+    border-radius: 2px;
+    font-family: 'Montserrat', sans-serif;
+    font-size: 0.65rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-close:hover { border-color: var(--rose); color: var(--rose); }
+
+  /* No camera message */
+  .no-camera {
+    text-align: center;
+    padding: 40px 20px;
+    background: #fff;
+    border-radius: 4px;
+    box-shadow: var(--shadow);
+  }
+
+  .no-camera p {
+    color: var(--gray);
+    font-size: 0.8rem;
+    line-height: 1.8;
+  }
+
+  /* Hidden canvas */
+  #captureCanvas { display: none; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <div class="logo">Photo<span>Booth</span></div>
+    <div class="tagline">Capture Your Moment</div>
+    <div class="divider">
+      <div class="divider-line"></div>
+      <div class="divider-diamond"></div>
+      <div class="divider-line right"></div>
+    </div>
+  </header>
+
+  <div class="main-layout">
+    <!-- Camera + Preview -->
+    <div class="camera-section">
+      <div class="frame-wrapper" id="frameWrapper">
+        <div class="frame-label">✦ Live Preview ✦</div>
+        <div class="frame-inner">
+          <video id="videoFeed" autoplay playsinline></video>
+          <!-- Decorative corners -->
+          <div class="frame-overlay">
+            <div class="corner tl"></div>
+            <div class="corner tr"></div>
+            <div class="corner bl"></div>
+            <div class="corner br"></div>
+          </div>
+          <!-- Camera placeholder -->
+          <div class="camera-placeholder" id="cameraPlaceholder" onclick="startCamera()">
+            <div class="camera-icon">
+              <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7zm7-13h-2.17l-1.24-1.35A2 2 0 0 0 14.12 1H9.88a2 2 0 0 0-1.47.65L7.17 2.5H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-13a2 2 0 0 0-2-2z"/>
+              </svg>
+            </div>
+            <p>Tap untuk membuka kamera</p>
+          </div>
+          <!-- Countdown -->
+          <div class="countdown-overlay" id="countdownOverlay">
+            <div class="countdown-number" id="countdownNumber">3</div>
+          </div>
+          <!-- Flash -->
+          <div class="flash" id="flashEffect"></div>
+        </div>
+        <!-- Caption bar (like a photo frame bottom) -->
+        <div class="frame-caption">
+          <div class="frame-caption-text" id="captionDisplay">Momen Indah</div>
+          <div class="frame-caption-date" id="dateDisplay"></div>
+        </div>
+      </div>
+
+      <button class="capture-btn" id="captureBtn" onclick="startCapture()" disabled>
+        ✦ &nbsp; Ambil Foto &nbsp; ✦
+      </button>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <!-- Frame style -->
+      <div class="panel">
+        <div class="panel-title">✦ Pilih Bingkai</div>
+        <div class="frame-options">
+          <div class="frame-option active" onclick="selectFrame(this, 'classic')" title="Putih Klasik">
+            <div class="frame-option-preview frame-opt-classic">Klasik</div>
+          </div>
+          <div class="frame-option" onclick="selectFrame(this, 'rose')" title="Merah Muda">
+            <div class="frame-option-preview frame-opt-rose">Rose</div>
+          </div>
+          <div class="frame-option" onclick="selectFrame(this, 'gold')" title="Keemasan">
+            <div class="frame-option-preview frame-opt-gold">Gold</div>
+          </div>
+          <div class="frame-option" onclick="selectFrame(this, 'dark')" title="Gelap Elegan">
+            <div class="frame-option-preview frame-opt-dark">Dark</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Timer -->
+      <div class="panel">
+        <div class="panel-title">✦ Hitung Mundur</div>
+        <div class="timer-options">
+          <button class="timer-btn active" onclick="selectTimer(this, 0)">Langsung</button>
+          <button class="timer-btn" onclick="selectTimer(this, 3)">3 detik</button>
+          <button class="timer-btn" onclick="selectTimer(this, 5)">5 detik</button>
+        </div>
+      </div>
+
+      <!-- Caption -->
+      <div class="panel">
+        <div class="panel-title">✦ Caption Foto</div>
+        <input 
+          type="text" 
+          class="caption-input" 
+          id="captionInput"
+          placeholder="Tambahkan caption..."
+          maxlength="40"
+          oninput="updateCaption(this.value)"
+        >
+      </div>
+
+      <!-- Gallery -->
+      <div class="panel gallery-section">
+        <div class="panel-title">✦ Koleksi Foto</div>
+        <div class="gallery-grid" id="galleryGrid">
+          <div class="empty-gallery">Belum ada foto</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Export modal -->
+<div class="modal-backdrop" id="modalBackdrop" onclick="closeModalBackdrop(event)">
+  <div class="modal">
+    <div class="modal-title">Foto Siap!</div>
+    <div class="modal-sub">Pratinjau hasil foto anda</div>
+    <img id="modalPreview" class="modal-preview" src="" alt="Preview">
+    <div class="modal-actions">
+      <button class="btn-download" onclick="downloadPhoto()">⬇ Unduh Foto</button>
+      <button class="btn-close" onclick="closeModal()">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<canvas id="captureCanvas"></canvas>
+
+<script>
+  let stream = null;
+  let timerSeconds = 0;
+  let currentFrame = 'classic';
+  let photos = [];
+  let currentPhotoData = null;
+  let isCapturing = false;
+
+  const frameConfigs = {
+    classic: { bg: '#ffffff', textColor: '#2c2420', borderColor: '#ffffff', accent: '#c8a96e' },
+    rose:    { bg: '#fff5f3', textColor: '#2c2420', borderColor: '#fce8e5', accent: '#c9a09a' },
+    gold:    { bg: '#fffaf0', textColor: '#2c2420', borderColor: '#fdf0d5', accent: '#c8a96e' },
+    dark:    { bg: '#1a1510', textColor: '#faf8f5', borderColor: '#2c2420', accent: '#c8a96e' },
+  };
+
+  // Set date
+  const now = new Date();
+  document.getElementById('dateDisplay').textContent = now.toLocaleDateString('id-ID', {
+    day: 'numeric', month: 'long', year: 'numeric'
+  });
+
+  async function startCamera() {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 1280, height: 720 }, audio: false });
+      const video = document.getElementById('videoFeed');
+      video.srcObject = stream;
+      document.getElementById('cameraPlaceholder').style.display = 'none';
+      document.getElementById('captureBtn').disabled = false;
+    } catch (e) {
+      alert('Tidak dapat mengakses kamera. Pastikan izin kamera sudah diberikan pada browser Anda.');
+    }
+  }
+
+  function selectFrame(el, frameType) {
+    document.querySelectorAll('.frame-option').forEach(o => o.classList.remove('active'));
+    el.classList.add('active');
+    currentFrame = frameType;
+    applyFrameStyle(frameType);
+  }
+
+  function applyFrameStyle(frameType) {
+    const cfg = frameConfigs[frameType];
+    const wrapper = document.getElementById('frameWrapper');
+    wrapper.style.background = cfg.bg;
+    wrapper.style.borderColor = cfg.borderColor;
+    const caption = wrapper.querySelector('.frame-caption');
+    caption.style.borderColor = frameType === 'dark' ? 'rgba(255,255,255,0.1)' : '';
+    wrapper.querySelectorAll('.frame-label, .frame-caption-text, .frame-caption-date').forEach(el => {
+      el.style.color = frameType === 'dark' ? 'rgba(250,248,245,0.6)' : '';
+    });
+  }
+
+  function selectTimer(el, seconds) {
+    document.querySelectorAll('.timer-btn').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+    timerSeconds = seconds;
+  }
+
+  function updateCaption(val) {
+    document.getElementById('captionDisplay').textContent = val || 'Momen Indah';
+  }
+
+  function startCapture() {
+    if (isCapturing || !stream) return;
+    isCapturing = true;
+    document.getElementById('captureBtn').disabled = true;
+
+    if (timerSeconds === 0) {
+      capturePhoto();
+    } else {
+      runCountdown(timerSeconds);
+    }
+  }
+
+  function runCountdown(sec) {
+    const overlay = document.getElementById('countdownOverlay');
+    const numEl = document.getElementById('countdownNumber');
+    overlay.classList.add('active');
+    numEl.textContent = sec;
+    // Force reflow for animation
+    numEl.style.animation = 'none';
+    numEl.offsetHeight;
+    numEl.style.animation = '';
+
+    if (sec > 0) {
+      setTimeout(() => runCountdown(sec - 1), 1000);
+    } else {
+      overlay.classList.remove('active');
+      capturePhoto();
+    }
+  }
+
+  function capturePhoto() {
+    const video = document.getElementById('videoFeed');
+    const flash = document.getElementById('flashEffect');
+
+    // Flash
+    flash.classList.add('active');
+    setTimeout(() => flash.classList.remove('active'), 150);
+
+    // Draw to canvas with frame
+    const canvas = document.getElementById('captureCanvas');
+    const cfg = frameConfigs[currentFrame];
+    const caption = document.getElementById('captionDisplay').textContent;
+    const dateText = document.getElementById('dateDisplay').textContent;
+
+    const vw = video.videoWidth || 1280;
+    const vh = video.videoHeight || 720;
+    const padding = Math.round(vw * 0.05);
+    const bottomArea = Math.round(vh * 0.15);
+    const totalH = vh + padding * 2 + bottomArea;
+
+    canvas.width = vw + padding * 2;
+    canvas.height = totalH;
+
+    const ctx = canvas.getContext('2d');
+
+    // Background
+    ctx.fillStyle = cfg.bg;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Photo (mirrored)
+    ctx.save();
+    ctx.translate(canvas.width - padding, padding);
+    ctx.scale(-1, 1);
+    ctx.drawImage(video, 0, 0, vw, vh);
+    ctx.restore();
+
+    // Decorative corners on photo
+    const cx = padding, cy = padding, pw = vw, ph = vh;
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.lineWidth = 3;
+    const cs = 30;
+    // TL
+    ctx.beginPath(); ctx.moveTo(cx + cs, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy + cs); ctx.stroke();
+    // TR
+    ctx.beginPath(); ctx.moveTo(cx + pw - cs, cy); ctx.lineTo(cx + pw, cy); ctx.lineTo(cx + pw, cy + cs); ctx.stroke();
+    // BL
+    ctx.beginPath(); ctx.moveTo(cx, cy + ph - cs); ctx.lineTo(cx, cy + ph); ctx.lineTo(cx + cs, cy + ph); ctx.stroke();
+    // BR
+    ctx.beginPath(); ctx.moveTo(cx + pw - cs, cy + ph); ctx.lineTo(cx + pw, cy + ph); ctx.lineTo(cx + pw, cy + ph - cs); ctx.stroke();
+
+    // Bottom divider
+    const divY = padding + vh + padding * 0.4;
+    ctx.strokeStyle = cfg.accent;
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(padding, divY);
+    ctx.lineTo(canvas.width - padding, divY);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // Caption
+    const fontScale = vw / 640;
+    ctx.fillStyle = cfg.textColor;
+    ctx.font = `italic ${Math.round(22 * fontScale)}px Georgia, serif`;
+    ctx.textAlign = 'left';
+    const captionY = divY + Math.round(38 * fontScale);
+    ctx.fillText(caption, padding + 4, captionY);
+
+    // Date
+    ctx.font = `${Math.round(13 * fontScale)}px Montserrat, sans-serif`;
+    ctx.textAlign = 'right';
+    ctx.fillStyle = cfg.textColor;
+    ctx.globalAlpha = 0.6;
+    ctx.fillText(dateText, canvas.width - padding, captionY);
+    ctx.globalAlpha = 1;
+
+    // Watermark
+    ctx.font = `${Math.round(11 * fontScale)}px Montserrat, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = cfg.accent;
+    ctx.globalAlpha = 0.5;
+    ctx.fillText('✦ PhotoBooth ✦', canvas.width / 2, canvas.height - Math.round(10 * fontScale));
+    ctx.globalAlpha = 1;
+
+    const dataURL = canvas.toDataURL('image/jpeg', 0.95);
+    currentPhotoData = dataURL;
+    addToGallery(dataURL);
+    showModal(dataURL);
+
+    isCapturing = false;
+    document.getElementById('captureBtn').disabled = false;
+  }
+
+  function addToGallery(dataURL) {
+    photos.unshift(dataURL);
+    renderGallery();
+  }
+
+  function renderGallery() {
+    const grid = document.getElementById('galleryGrid');
+    if (photos.length === 0) {
+      grid.innerHTML = '<div class="empty-gallery">Belum ada foto</div>';
+      return;
+    }
+    grid.innerHTML = photos.map((p, i) => `
+      <div class="gallery-item">
+        <img src="${p}" alt="Foto ${i+1}" loading="lazy">
+        <div class="gallery-item-overlay">
+          <button class="gallery-btn" onclick="viewPhoto(${i})">Lihat</button>
+          <button class="gallery-btn" onclick="downloadPhotoAt(${i})">Unduh</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function viewPhoto(idx) {
+    currentPhotoData = photos[idx];
+    showModal(photos[idx]);
+  }
+
+  function showModal(dataURL) {
+    document.getElementById('modalPreview').src = dataURL;
+    document.getElementById('modalBackdrop').classList.add('active');
+  }
+
+  function closeModal() {
+    document.getElementById('modalBackdrop').classList.remove('active');
+  }
+
+  function closeModalBackdrop(e) {
+    if (e.target === document.getElementById('modalBackdrop')) closeModal();
+  }
+
+  function downloadPhoto() {
+    if (!currentPhotoData) return;
+    const a = document.createElement('a');
+    a.href = currentPhotoData;
+    a.download = `photobooth_${Date.now()}.jpg`;
+    a.click();
+  }
+
+  function downloadPhotoAt(idx) {
+    currentPhotoData = photos[idx];
+    downloadPhoto();
+  }
+</script>
+</body>
+</html>
